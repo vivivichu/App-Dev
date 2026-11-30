@@ -7,25 +7,48 @@
   const LL = window.LifeLedger;
   const $ = (sel) => document.querySelector(sel);
   const { esc } = LL;
-  const CONN_KEY = 'lifeledger:bank-conn'; // { url, passcode } — kept out of state/backups
+  const CONN_KEY = 'lifeledger:bank-conn'; // { url } only; passcode is never persistent
+  const PASSCODE_KEY = 'lifeledger:bank-passcode'; // sessionStorage only
   const LINK_KEY = 'lifeledger:plaid-link'; // { token, item_id } while an OAuth redirect is in flight
   const AUTO_SYNC_MS = 4 * 60 * 60 * 1000;
 
   // ===================================================================
   // Sync server connection
   // ===================================================================
+  let volatilePasscode = '';
   function getConn() {
-    try { return JSON.parse(localStorage.getItem(CONN_KEY)) || null; } catch { return null; }
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(CONN_KEY)) || null; } catch { return null; }
+    if (!saved?.url) return null;
+
+    // Migrate the old persistent passcode once, then remove it from localStorage.
+    if (saved.passcode) {
+      volatilePasscode = saved.passcode;
+      try { sessionStorage.setItem(PASSCODE_KEY, saved.passcode); } catch {}
+      try { localStorage.setItem(CONN_KEY, JSON.stringify({ url: saved.url })); } catch {}
+    }
+    let passcode = volatilePasscode;
+    try { passcode = sessionStorage.getItem(PASSCODE_KEY) || passcode; } catch {}
+    return { url: saved.url, passcode };
   }
   function setConn(conn) {
-    try {
-      if (conn) localStorage.setItem(CONN_KEY, JSON.stringify(conn)); else localStorage.removeItem(CONN_KEY);
-    } catch {}
+    if (conn) {
+      volatilePasscode = conn.passcode || '';
+      try { localStorage.setItem(CONN_KEY, JSON.stringify({ url: conn.url })); } catch {}
+      try {
+        if (volatilePasscode) sessionStorage.setItem(PASSCODE_KEY, volatilePasscode);
+        else sessionStorage.removeItem(PASSCODE_KEY);
+      } catch {}
+    } else {
+      volatilePasscode = '';
+      try { localStorage.removeItem(CONN_KEY); } catch {}
+      try { sessionStorage.removeItem(PASSCODE_KEY); } catch {}
+    }
   }
 
   async function api(path, body) {
     const conn = getConn();
-    if (!conn) throw new Error('Set up your sync server in Settings first');
+    if (!conn?.passcode) throw new Error('Enter your sync server passcode in Settings first');
     let res;
     try {
       res = await fetch(conn.url + path, {
@@ -180,7 +203,7 @@
   }
 
   async function connect(itemId) {
-    if (!getConn()) { LL.toast('Add your sync server in Settings first'); showSettings(); return; }
+    if (!getConn()?.passcode) { LL.toast('Enter your sync server passcode in Settings first'); showSettings(); return; }
     try {
       const [{ link_token }] = await Promise.all([api('/api/link-token', itemId ? { item_id: itemId } : {}), loadPlaid()]);
       // Remember the token in case the bank sends us through an OAuth redirect.
@@ -231,14 +254,15 @@
 
   function renderBank() {
     const conn = getConn();
+    const connected = !!conn?.passcode;
     const bank = LL.state.bank;
     const items = Object.values(bank.items);
-    $('#bank-sync').hidden = !conn || !items.length;
+    $('#bank-sync').hidden = !connected || !items.length;
     $('#bank-sync').disabled = syncing;
     $('#bank-sync').textContent = syncing ? 'Syncing…' : 'Sync now';
 
     let status;
-    if (!conn) status = 'Connect your US bank accounts for automatic transactions. First set up your sync server under Settings → Bank sync server. For other banks (e.g. in India), use “Import bank statement” below.';
+    if (!connected) status = 'Enter your sync server passcode in Settings to sync US bank accounts. For other banks (e.g. in India), use “Import bank statement” below.';
     else if (!items.length) status = 'Sync server connected. Tap “Connect a bank” to link an account.';
     else status = `Last synced ${bank.lastSync ? ago(bank.lastSync) : 'never'}. Syncs automatically when you open the app.`;
     if (conn && bank.lastError && !syncing) status += ` Last attempt failed: ${bank.lastError}`;
@@ -594,7 +618,7 @@
   resumeOAuth();
   const maybeAutoSync = () => {
     const last = LL.state.bank.lastSync || 0;
-    if (getConn() && Object.keys(LL.state.bank.items).length && Date.now() - last > AUTO_SYNC_MS) sync({ quiet: true });
+    if (getConn()?.passcode && Object.keys(LL.state.bank.items).length && Date.now() - last > AUTO_SYNC_MS) sync({ quiet: true });
   };
   maybeAutoSync();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') maybeAutoSync(); });
