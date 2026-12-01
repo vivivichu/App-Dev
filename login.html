@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#4f46e5">
+  <title>Sign in · LifeLedger</title>
+  <link rel="stylesheet" href="/login.css">
+  <script src="/login.js" defer></script>
+</head>
+<body>
+  <main class="login-card">
+    <div class="brand-mark" aria-hidden="true">LL</div>
+    <h1>Sign in to LifeLedger</h1>
+    <p class="intro">Use your LifeLedger username and password to continue.</p>
+    <form id="login-form">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" autocomplete="username" required maxlength="128" autofocus>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+      <p id="login-message" class="message" role="alert" aria-live="polite"></p>
+      <button id="login-button" type="submit">Sign in</button>
+    </form>
+    <p class="footnote">Sign-in stays active for up to 8 hours on this device.</p>
+  </main>
+</body>
+</html>
+

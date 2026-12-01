@@ -294,7 +294,7 @@
 
     const form = $('#bank-config');
     if (document.activeElement?.form !== form) {
-      form.url.value = conn?.url || '';
+      form.url.value = conn?.url || (location.hostname.endsWith('.workers.dev') ? location.origin : '');
       form.passcode.value = conn?.passcode || '';
     }
     $('#bank-forget').hidden = !conn;
@@ -626,3 +626,4 @@
   // Exposed for tests.
   window.LifeLedgerBank = { parseCSV, parseDate, parseAmount, detectDateFormat, findHeaderRow, sync };
 })();
+

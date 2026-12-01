@@ -1,15 +1,19 @@
-# Cloudflare Worker config for the LifeLedger bank sync server.
+# Cloudflare Worker that hosts LifeLedger behind server-side sign-in and serves bank sync.
 # Setup steps: see ../SETUP-BANK-SYNC.md
 name = "app-dev"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 
-[vars]
-PLAID_ENV = "sandbox"            # change to "production" once sandbox works
-ALLOWED_ORIGINS = "https://vivivichu.github.io"
-# PLAID_REDIRECT_URI = "https://vivivichu.github.io/App-Dev/"   # only if a bank asks for OAuth redirect
+[assets]
+directory = "../"
+binding = "ASSETS"
+run_worker_first = true
 
-# Created with: npx wrangler kv namespace create ITEMS  — paste the id it prints here.
+[vars]
+PLAID_ENV = "production"         # Plaid free trial allows up to 10 live connections
+ALLOWED_ORIGINS = "https://app-dev.vivi6989.workers.dev"
+# PLAID_REDIRECT_URI = "https://app-dev.vivi6989.workers.dev/"   # only if a bank asks for OAuth redirect
+
 [[kv_namespaces]]
 binding = "ITEMS"
 id = "4bed4e8e84a94e0fb4a3e51c01efaf09"
@@ -18,3 +22,7 @@ id = "4bed4e8e84a94e0fb4a3e51c01efaf09"
 #   npx wrangler secret put PLAID_CLIENT_ID
 #   npx wrangler secret put PLAID_SECRET
 #   npx wrangler secret put APP_PASSCODE
+#   npx wrangler secret put LIFELEDGER_USERNAME
+#   npx wrangler secret put LIFELEDGER_PASSWORD
+#   npx wrangler secret put LIFELEDGER_SESSION_SECRET
+

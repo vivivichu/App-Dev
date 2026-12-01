@@ -1,0 +1,8 @@
+.git/
+.wrangler/
+node_modules/
+server/
+README.md
+SETUP-BANK-SYNC.md
+.assetsignore
+

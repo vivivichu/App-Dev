@@ -853,7 +853,49 @@
     if (document.visibilityState === 'visible') refreshForToday();
   });
 
+  // The private Worker-hosted app checks its server session on return and while open.
+  if (location.hostname.endsWith('.workers.dev')) {
+    const loginCard = $('#app-login-settings');
+    if (loginCard) loginCard.hidden = false;
+
+    let redirectingToLogin = false;
+    async function checkLoginSession() {
+      if (redirectingToLogin) return;
+      try {
+        const response = await fetch('/auth/session', { credentials: 'same-origin', cache: 'no-store' });
+        if (!response.ok) {
+          redirectingToLogin = true;
+          location.replace('/');
+        }
+      } catch {}
+    }
+
+    $('#app-logout')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      button.textContent = 'Signing out…';
+      try {
+        await fetch('/auth/logout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+      } finally {
+        location.replace('/');
+      }
+    });
+
+    setInterval(checkLoginSession, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkLoginSession();
+    });
+    window.addEventListener('pageshow', checkLoginSession);
+  }
+
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 })();
+
