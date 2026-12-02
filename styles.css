@@ -57,6 +57,7 @@ body {
 main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 48px; }
 .view { display: none; }
 .view.active { display: block; }
+.dashboard-month { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 
 .card {
   background: var(--card); border: 1px solid var(--border);
@@ -124,6 +125,8 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); 
 .bar > div.over { background: var(--expense); }
 
 .trend { display: flex; align-items: flex-end; gap: 4px; height: 140px; }
+#dash-trend { overflow-x: auto; }
+#dash-trend .trend { min-width: 600px; }
 .trend .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 2px; min-width: 0; }
 .trend .pair { display: flex; gap: 2px; align-items: flex-end; height: 100px; width: 100%; justify-content: center; }
 .trend .pair div { width: 40%; max-width: 12px; border-radius: 3px 3px 0 0; }

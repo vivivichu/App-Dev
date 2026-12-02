@@ -27,6 +27,9 @@
   <main>
     <!-- DASHBOARD -->
     <section id="view-dashboard" class="view active">
+      <div class="dashboard-month"><label class="inline" for="dash-month">Financial summary month
+        <input type="month" id="dash-month" aria-label="Dashboard month" />
+      </label><small class="muted">Tasks, bills and habits show current status.</small></div>
       <div id="dash-warn"></div>
       <div class="stats" id="dash-stats"></div>
       <div class="grid">
@@ -35,7 +38,7 @@
           <ul class="list rec" id="dash-bills"></ul>
         </div>
         <div class="card">
-          <h2>Spending by category <small class="muted">this month</small></h2>
+          <h2>Spending by category <small class="muted" id="dash-month-label"></small></h2>
           <div id="dash-categories"></div>
         </div>
         <div class="card">
@@ -51,7 +54,7 @@
           <ul class="list" id="dash-habits"></ul>
         </div>
         <div class="card wide">
-          <h2>Last 14 days</h2>
+          <h2>Daily income &amp; spending <small class="muted" id="dash-trend-month"></small></h2>
           <div id="dash-trend"></div>
         </div>
       </div>

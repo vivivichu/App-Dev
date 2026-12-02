@@ -272,7 +272,14 @@
   }
 
   function renderDashboard() {
-    const month = isoMonth();
+    const monthInput = $('#dash-month');
+    if (!monthInput.value) {
+      let savedMonth = '';
+      try { savedMonth = localStorage.getItem(STORAGE_KEY + ':dashboard-month') || ''; } catch {}
+      monthInput.value = /^\d{4}-\d{2}$/.test(savedMonth) ? savedMonth : isoMonth();
+    }
+    const month = monthInput.value || isoMonth();
+    const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     const { income, expense, net } = monthTotals(month);
     const openTasks = state.tasks.filter((t) => !t.done);
     const dueToday = openTasks.filter((t) => t.due && t.due <= today());
@@ -280,16 +287,17 @@
 
     $('#dash-warn').innerHTML = rateWarning();
     $('#dash-stats').innerHTML =
-      statHtml('Income this month', money(income), 'income') +
-      statHtml('Spent this month', money(expense), 'expense') +
-      statHtml('Net this month', money(net), net >= 0 ? 'income' : 'expense') +
+      statHtml(`Income · ${monthLabel}`, money(income), 'income') +
+      statHtml(`Spent · ${monthLabel}`, money(expense), 'expense') +
+      statHtml(`Net · ${monthLabel}`, money(net), net >= 0 ? 'income' : 'expense') +
       statHtml('Tasks due / habits done', `${dueToday.length} · ${doneHabits}/${state.habits.length}`);
 
     const cats = spendByCategory(month);
     const maxCat = cats[0]?.[1] || 0;
+    $('#dash-month-label').textContent = monthLabel;
     $('#dash-categories').innerHTML = cats.length
       ? cats.slice(0, 8).map(([c, v]) => barRow(c, v, maxCat, money(v))).join('')
-      : '<p class="empty">No spending recorded this month.</p>';
+      : `<p class="empty">No spending recorded in ${esc(monthLabel)}.</p>`;
 
     const rows = budgetRows(month);
     $('#dash-budgets').innerHTML = rows.length
@@ -307,7 +315,8 @@
           <span class="title">${esc(h.name)}</span><span class="tag">🔥 ${habitStreak(h)}</span></li>`).join('')
       : '<li><span class="title muted">Add habits on the Habits tab.</span></li>';
 
-    renderTrend();
+    $('#dash-trend-month').textContent = monthLabel;
+    renderTrend(month);
   }
 
   function renderRecurring() {
@@ -346,9 +355,11 @@
     $('#rec-empty').hidden = items.length > 0;
   }
 
-  function renderTrend() {
+  function renderTrend(month) {
     const days = [];
-    for (let i = 13; i >= 0; i--) days.push(addDays(today(), -i));
+    const [year, monthNo] = month.split('-').map(Number);
+    const dayCount = new Date(year, monthNo, 0).getDate();
+    for (let day = 1; day <= dayCount; day++) days.push(`${month}-${String(day).padStart(2, '0')}`);
     const byDay = Object.fromEntries(days.map((d) => [d, { in: 0, out: 0 }]));
     for (const t of state.transactions) {
       const v = byDay[t.date] && countsInTotals(t) ? toHome(t.amount, t.currency) : null;
@@ -489,6 +500,11 @@
   });
 
   $('#tx-month').addEventListener('change', renderMoney);
+
+  $('#dash-month').addEventListener('change', (e) => {
+    try { localStorage.setItem(STORAGE_KEY + ':dashboard-month', e.target.value); } catch {}
+    renderDashboard();
+  });
 
   $('#budget-form').addEventListener('submit', (e) => {
     e.preventDefault();
