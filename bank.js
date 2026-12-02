@@ -488,21 +488,18 @@
     if (file.size > 20 * 1024 * 1024) throw new Error('This PDF is over 20 MB. Use a smaller statement or CSV export.');
     const pdfjs = await loadPdfJs();
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const pdf = await pdfjs.getDocument({
+    const loadingTask = pdfjs.getDocument({
       data: bytes,
       cMapUrl: '/vendor/pdfjs/cmaps/',
       cMapPacked: true,
       standardFontDataUrl: '/vendor/pdfjs/standard_fonts/',
       isEvalSupported: false,
-    }).promise;
-    if (pdf.numPages > 120) {
-      await pdf.destroy();
-      throw new Error('This PDF has over 120 pages. Import a shorter statement or CSV export.');
-    }
-
+    });
     const rows = [];
     let textCount = 0;
     try {
+      const pdf = await loadingTask.promise;
+      if (pdf.numPages > 120) throw new Error('This PDF has over 120 pages. Import a shorter statement or CSV export.');
       for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
         const page = await pdf.getPage(pageNo);
         const content = await page.getTextContent();
@@ -537,7 +534,7 @@
         page.cleanup();
       }
     } finally {
-      await pdf.destroy();
+      await loadingTask.destroy();
     }
     if (textCount < 30 || rows.length < 2) throw new Error('This PDF has no extractable text. It may be scanned; try a CSV statement instead.');
     return rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join('\t')).join('\n');
