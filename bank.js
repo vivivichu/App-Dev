@@ -316,9 +316,9 @@
   }
 
   // RFC 4180-style parser (quoted fields, escaped quotes, newlines inside quotes).
-  function parseCSV(text) {
+  function parseCSV(text, delimiterOverride) {
     text = text.replace(/^﻿/, '');
-    const delim = detectDelimiter(text);
+    const delim = delimiterOverride || detectDelimiter(text);
     const rows = [];
     let row = [], field = '', inQuotes = false;
     for (let i = 0; i < text.length; i++) {
@@ -422,29 +422,42 @@
     return (h >>> 0).toString(36);
   }
 
-  let csv = null; // { headers, rows }
+  let csv = null; // { headers, rows, source }
+  let pdfjsPromise = null;
 
   function prefs() { try { return JSON.parse(localStorage.getItem('lifeledger:csv-prefs')) || {}; } catch { return {}; } }
 
-  function openMapping(text, fileName) {
-    const all = parseCSV(text);
-    if (all.length < 2) { LL.toast("That file doesn't look like a CSV statement"); return; }
-    const h = findHeaderRow(all);
+  function openMapping(text, fileName, source = 'csv') {
+    const all = parseCSV(text, source === 'pdf' ? '\t' : null);
+    if (all.length < 2) { LL.toast("That file doesn't contain a readable statement table"); return; }
+    const isStatementHeader = (row) => row.filter(Boolean).length >= 3 && row.some((c) => /date/i.test(c)) && row.some((c) => /amount|debit|credit|withdraw|deposit|^dr|^cr|narration|description|particulars/i.test(c));
+    let h = source === 'pdf' ? all.findIndex(isStatementHeader) : findHeaderRow(all);
+    if (source === 'pdf' && h < 0) {
+      const firstDataRow = all.findIndex((row) => row.some((cell) => parseDate(cell, 'dmy')) && row.some((cell) => !parseDate(cell, 'dmy') && !isNaN(parseAmount(cell))));
+      if (firstDataRow < 0) { LL.toast('Could not find transaction rows in this PDF. Try a CSV statement instead.'); return; }
+      all.splice(firstDataRow, 0, all[firstDataRow].map((_, i) => `Column ${i + 1}`));
+      h = firstDataRow;
+    }
     const headers = all[h].map((c, i) => c || `Column ${i + 1}`);
-    csv = { headers, rows: all.slice(h + 1), fileName };
+    csv = { headers, rows: all.slice(h + 1), fileName, source };
     const f = $('#csv-map');
     const opts = (withNone) => (withNone ? '<option value="-1">—</option>' : '') + headers.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('');
     for (const name of ['date', 'desc', 'amount']) f[name].innerHTML = opts(false);
     for (const name of ['debit', 'credit', 'drcr']) f[name].innerHTML = opts(true);
 
     const p = prefs();
-    const dateI = guessColumn(headers, 'date');
+    let dateI = guessColumn(headers, 'date');
+    if (dateI < 0 && source === 'pdf') dateI = csv.rows[0]?.findIndex((cell) => parseDate(cell, 'dmy')) ?? -1;
     const debitI = guessColumn(headers, 'debit');
     const creditI = guessColumn(headers, 'credit', [debitI]);
-    const amountI = guessColumn(headers, 'amount', [debitI, creditI]);
+    let amountI = guessColumn(headers, 'amount', [debitI, creditI]);
+    if (amountI < 0 && source === 'pdf') {
+      amountI = headers.findIndex((_, i) => i !== dateI && i !== debitI && i !== creditI && csv.rows.slice(0, 12).some((row) => row[i] && !isNaN(parseAmount(row[i])) && !parseDate(row[i], 'dmy')));
+    }
     const drcrI = guessColumn(headers, 'drcr');
     f.date.value = Math.max(dateI, 0);
-    f.desc.value = Math.max(guessColumn(headers, 'desc'), 0);
+    const descI = guessColumn(headers, 'desc');
+    f.desc.value = Math.max(descI >= 0 ? descI : (source === 'pdf' && dateI >= 0 ? Math.min(dateI + 1, headers.length - 1) : 0), 0);
     f.debit.value = debitI; f.credit.value = creditI; f.drcr.value = drcrI;
     f.amount.value = Math.max(amountI, debitI, 0);
     f.amountMode.value = debitI >= 0 && creditI >= 0 ? 'split' : drcrI >= 0 ? 'drcr' : 'signed';
@@ -455,10 +468,79 @@
     f.currency.innerHTML = LL.CURRENCIES.map((c) => `<option>${c}</option>`).join('');
     f.currency.value = cur;
     f.dateFmt.value = detectDateFormat(csv.rows.map((r) => r[f.date.value] || ''), cur);
-    f.account.value = (p.accounts || {})[headers.join('|')] || '';
+    f.account.value = (p.accounts || {})[headers.join('|')] || (source === 'pdf' ? fileName.replace(/\.pdf$/i, '').replace(/[_.-]+/g, ' ').trim() : '');
     f.hidden = false;
     updatePreview();
     f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function loadPdfJs() {
+    if (!pdfjsPromise) {
+      pdfjsPromise = import('/vendor/pdfjs/pdf.min.mjs').then((pdfjs) => {
+        pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+        return pdfjs;
+      });
+    }
+    return pdfjsPromise;
+  }
+
+  async function extractPdfTable(file) {
+    if (file.size > 20 * 1024 * 1024) throw new Error('This PDF is over 20 MB. Use a smaller statement or CSV export.');
+    const pdfjs = await loadPdfJs();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjs.getDocument({
+      data: bytes,
+      cMapUrl: '/vendor/pdfjs/cmaps/',
+      cMapPacked: true,
+      standardFontDataUrl: '/vendor/pdfjs/standard_fonts/',
+      isEvalSupported: false,
+    }).promise;
+    if (pdf.numPages > 120) {
+      await pdf.destroy();
+      throw new Error('This PDF has over 120 pages. Import a shorter statement or CSV export.');
+    }
+
+    const rows = [];
+    let textCount = 0;
+    try {
+      for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+        const page = await pdf.getPage(pageNo);
+        const content = await page.getTextContent();
+        const lines = [];
+        for (const item of content.items) {
+          if (!item.str?.trim() || !item.transform) continue;
+          textCount += item.str.length;
+          const x = item.transform[4];
+          const y = item.transform[5];
+          let line = lines.find((candidate) => Math.abs(candidate.y - y) <= 3);
+          if (!line) { line = { y, items: [] }; lines.push(line); }
+          line.items.push({ x, width: item.width || 0, height: item.height || 10, text: item.str.trim() });
+        }
+        lines.sort((a, b) => b.y - a.y);
+        for (const line of lines) {
+          line.items.sort((a, b) => a.x - b.x);
+          const cells = [];
+          let cell = '';
+          let previousEnd = null;
+          let previousHeight = 10;
+          for (const item of line.items) {
+            const gap = previousEnd === null ? 0 : item.x - previousEnd;
+            const threshold = Math.max(16, Math.min(24, Math.max(item.height, previousHeight) * 1.8));
+            if (cell && gap > threshold) { cells.push(cell.trim()); cell = ''; }
+            cell += (cell ? ' ' : '') + item.text;
+            previousEnd = item.x + item.width;
+            previousHeight = item.height;
+          }
+          if (cell.trim()) cells.push(cell.trim());
+          if (cells.length) rows.push(cells);
+        }
+        page.cleanup();
+      }
+    } finally {
+      await pdf.destroy();
+    }
+    if (textCount < 30 || rows.length < 2) throw new Error('This PDF has no extractable text. It may be scanned; try a CSV statement instead.');
+    return rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join('\t')).join('\n');
   }
 
   // Turn the mapped rows into transactions (+ counts of what was skipped).
@@ -492,8 +574,8 @@
       const n = (seenKeys.get(base) || 0) + 1;
       seenKeys.set(base, n);
       out.push({
-        id: `csv:${hash(base)}:${n}`,
-        source: 'csv',
+        id: `${csv.source}:${hash(base)}:${n}`,
+        source: csv.source,
         account,
         type: amt < 0 ? 'expense' : 'income',
         amount: Math.round(Math.abs(amt) * 100) / 100,
@@ -577,7 +659,18 @@
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    if (/\.(xlsx?|pdf)$/i.test(file.name)) { LL.toast('Please save the statement as CSV first (open it in Numbers/Excel → Export → CSV)'); return; }
+    if (/\.xlsx?$/i.test(file.name)) { LL.toast('Please save the spreadsheet as CSV first (open it in Numbers/Excel → Export → CSV)'); return; }
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+      LL.toast('Reading the PDF on this device…');
+      try { openMapping(await extractPdfTable(file), file.name, 'pdf'); }
+      catch (err) {
+        const message = err?.name === 'PasswordException' || /password/i.test(err?.message || '')
+          ? 'This PDF is password-protected. Use an unprotected copy on this device or a CSV export.'
+          : err.message || 'Could not read this PDF statement';
+        LL.toast(message);
+      }
+      return;
+    }
     openMapping(await file.text(), file.name);
   });
   $('#csv-map').addEventListener('change', (e) => {

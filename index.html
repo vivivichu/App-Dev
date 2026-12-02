@@ -89,9 +89,9 @@
       </div>
 
       <div class="card" id="import-card">
-        <h2>Import bank statement <small class="muted">CSV</small></h2>
-        <p class="muted hint">Download your statement from your bank's website or app as CSV (for Excel/XLS files, open them and save as CSV), then choose it here. Transactions you've already imported are skipped.</p>
-        <label class="button">Choose CSV file<input type="file" id="csv-file" accept=".csv,text/csv,text/plain" hidden /></label>
+        <h2>Import bank statement <small class="muted">CSV or PDF</small></h2>
+        <p class="muted hint">Choose a CSV or text-based PDF statement. PDFs are read in this browser and are not uploaded. Check the preview before importing; scanned or password-protected PDFs are not supported.</p>
+        <label class="button">Choose statement file<input type="file" id="csv-file" accept=".csv,.pdf,text/csv,text/plain,application/pdf" hidden /></label>
         <form id="csv-map" hidden>
           <div class="map-grid">
             <label>Date column <select name="date"></select></label>

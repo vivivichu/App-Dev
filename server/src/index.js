@@ -16,7 +16,11 @@ const SESSION_SECONDS = 8 * 60 * 60;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_LOGIN_FAILURES = 8;
 const LOGIN_ASSETS = new Set(['/login.html', '/login.css', '/login.js']);
-const APP_ASSETS = new Set(['/index.html', '/styles.css', '/app.js', '/bank.js', '/manifest.json', '/icon.svg']);
+const APP_ASSETS = new Set([
+  '/index.html', '/styles.css', '/app.js', '/bank.js', '/manifest.json', '/icon.svg',
+  '/vendor/pdfjs/pdf.min.mjs', '/vendor/pdfjs/pdf.worker.min.mjs', '/vendor/pdfjs/LICENSE',
+]);
+const APP_ASSET_PREFIXES = ['/vendor/pdfjs/cmaps/', '/vendor/pdfjs/standard_fonts/'];
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -70,7 +74,7 @@ export default {
       return secureAssetResponse(await env.ASSETS.fetch(request), true);
     }
 
-    if (APP_ASSETS.has(url.pathname)) {
+    if (APP_ASSETS.has(url.pathname) || APP_ASSET_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
       if (!(await hasValidSession(request, env))) {
         return new Response('Sign in to LifeLedger first.', {
           status: 401,

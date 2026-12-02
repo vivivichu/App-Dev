@@ -7,7 +7,7 @@ A personal dashboard for monitoring your finances and day-to-day activities. Pla
 - **Dashboard**: this month's income, spending and net; spending by category; budget progress; today's tasks and habits; and a 14-day income/spending chart with your daily mood.
 - **Money**: log income and expenses with categories and notes, browse by month, and set monthly budgets per category (the bar turns amber above 80% and red when you go over).
 - **Bank sync (US)**: connect US bank and credit card accounts through Plaid. Transactions, balances and net balance update automatically. This needs your own free sync server, set up as described in [SETUP-BANK-SYNC.md](SETUP-BANK-SYNC.md).
-- **Statement import (CSV)**: for any other bank, such as Indian banks, where automatic sync isn't available. Column and date formats are detected automatically (HDFC, SBI, ICICI and Axis tested), transactions are categorised, and re-importing the same statement skips duplicates.
+- **Statement import (CSV or PDF)**: for any other bank, such as Indian banks, where automatic sync isn't available. PDFs are read locally in your browser; review the detected columns and preview before importing. Text-based PDFs are supported, but scanned or password-protected PDFs need a CSV export or an unprotected copy. Transactions are categorised, and re-importing the same statement skips duplicates.
 - **Multiple currencies**: each transaction keeps its own currency, and totals are converted to your home currency at rates you set. Tap a transaction's category to change it, and future imports from the same merchant follow your choice. Use **Transfer** for money moved between your own accounts so it isn't counted as spending.
 - **Recurring & bills**: set up repeating income or expenses (weekly, monthly, yearly or one time).
   - **Add automatically**: salary, rent and subscriptions are entered as transactions on their due date. Any payments that came due while the app was closed are filled in when you next open it.
@@ -34,5 +34,5 @@ Everything is stored in your browser's `localStorage` on the device you use. The
 ## Project layout
 
 - `index.html`, `styles.css`, `app.js`: the app
-- `bank.js`: bank sync and CSV statement import
+- `bank.js`: bank sync and CSV/PDF statement import
 - `server/`: the bank sync server (Cloudflare Worker). Run `cd server && npm install && npm test` for its tests.

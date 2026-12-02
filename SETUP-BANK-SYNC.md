@@ -10,7 +10,7 @@ The server exists because your Plaid secret key and your bank access tokens must
 
 You can do every step below in a phone browser. It takes about 15 minutes.
 
-> **Indian bank accounts:** automatic sync isn't possible for a personal app in India. RBI's Account Aggregator network is only open to registered companies. Use **Money → Import bank statement** with a CSV statement from your bank instead. HDFC, SBI, ICICI and Axis formats are recognised automatically.
+> **Indian bank accounts:** automatic sync isn't possible for a personal app in India. RBI's Account Aggregator network is only open to registered companies. Use **Money → Import bank statement** with a CSV or text-based PDF statement instead. PDF text is extracted in your browser and is not uploaded; scanned or password-protected PDFs aren't supported. Review the detected columns and preview before importing. HDFC, SBI, ICICI and Axis CSV formats are recognised automatically.
 
 ---
 
