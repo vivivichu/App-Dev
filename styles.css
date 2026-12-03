@@ -84,6 +84,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 48px; }
 .expense { color: var(--expense); }
 
 .form-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.transaction-filters > select, .transaction-filters > input { flex: 1 1 180px; }
 .grow { flex: 1 1 220px; }
 input, select, textarea, button, .button {
   font: inherit; color: var(--text); background: var(--card);

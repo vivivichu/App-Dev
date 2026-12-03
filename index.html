@@ -18,6 +18,7 @@
   <nav class="tabs" id="tabs">
     <button data-view="dashboard" class="active">Dashboard</button>
     <button data-view="money">Money <span class="badge" id="money-badge" hidden></span></button>
+    <button data-view="transactions">Transactions</button>
     <button data-view="tasks">Tasks</button>
     <button data-view="habits">Habits</button>
     <button data-view="journal">Journal</button>
@@ -180,6 +181,30 @@
           <button type="submit" class="primary">Set budget</button>
         </form>
         <div id="budget-list"></div>
+      </div>
+    </section>
+
+    <!-- ALL TRANSACTIONS -->
+    <section id="view-transactions" class="view">
+      <div class="card">
+        <div class="card-head">
+          <div><h2>All transactions</h2><p class="muted hint">Browse every month, or narrow the list by month, account/card, or search.</p></div>
+          <span class="muted" id="all-tx-count" aria-live="polite"></span>
+        </div>
+        <div class="form-row transaction-filters">
+          <select id="all-tx-month" aria-label="Filter by month"><option value="">All months</option></select>
+          <select id="all-tx-account" aria-label="Filter by account or card"><option value="">All accounts &amp; cards</option></select>
+          <input id="all-tx-search" type="search" placeholder="Search description or category" aria-label="Search transactions" />
+          <button type="button" id="all-tx-clear">Clear filters</button>
+        </div>
+        <div id="all-tx-warn"></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Account / card</th><th class="num">Amount</th><th></th></tr></thead>
+            <tbody id="all-tx-body"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="all-tx-empty">No transactions match these filters.</p>
       </div>
     </section>
 

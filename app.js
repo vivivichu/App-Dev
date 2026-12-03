@@ -214,6 +214,7 @@
   function render() {
     renderDashboard();
     renderMoney();
+    renderAllTransactions();
     renderTasks();
     renderHabits();
     renderJournal();
@@ -405,6 +406,42 @@
       : '<p class="empty">No budgets yet.</p>';
   }
 
+  function renderAllTransactions() {
+    const monthFilter = $('#all-tx-month');
+    const accountFilter = $('#all-tx-account');
+    const search = $('#all-tx-search');
+    const previousMonth = monthFilter.value;
+    const previousAccount = accountFilter.value;
+    const months = [...new Set(state.transactions.map((t) => String(t.date || '').slice(0, 7)).filter((m) => /^\d{4}-\d{2}$/.test(m)))].sort().reverse();
+    const accounts = [...new Set(state.transactions.map((t) => t.account || 'Unassigned'))].sort((a, b) => a.localeCompare(b));
+    monthFilter.innerHTML = '<option value="">All months</option>' + months.map((m) => {
+      const label = new Date(`${m}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      return `<option value="${m}">${esc(label)}</option>`;
+    }).join('');
+    accountFilter.innerHTML = '<option value="">All accounts &amp; cards</option>' + accounts.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
+    if (months.includes(previousMonth)) monthFilter.value = previousMonth;
+    if (accounts.includes(previousAccount)) accountFilter.value = previousAccount;
+
+    const query = search.value.trim().toLocaleLowerCase();
+    const txs = [...state.transactions].filter((t) => {
+      if (monthFilter.value && !String(t.date || '').startsWith(monthFilter.value)) return false;
+      if (accountFilter.value && (t.account || 'Unassigned') !== accountFilter.value) return false;
+      if (query && ![t.note, t.category, t.account].some((v) => String(v || '').toLocaleLowerCase().includes(query))) return false;
+      return true;
+    }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.created || 0) - (a.created || 0));
+
+    $('#all-tx-count').textContent = `Showing ${txs.length} of ${state.transactions.length}`;
+    $('#all-tx-warn').innerHTML = rateWarning();
+    $('#all-tx-body').innerHTML = txs.map((t) => `<tr class="${countsInTotals(t) ? '' : 'transfer'}">
+      <td>${esc(fmtDay(t.date))}</td>
+      <td><button class="cat-btn" data-act="tx-cat" data-id="${t.id}" title="Change category">${esc(t.category)}</button></td>
+      <td class="note">${esc(t.note)}</td>
+      <td>${esc(t.account || 'Unassigned')}</td>
+      <td class="num ${t.type}">${t.type === 'income' ? '+' : '−'}${esc(money(t.amount, t.currency))}</td>
+      <td class="num"><button class="icon-btn" data-act="tx-del" data-id="${t.id}" aria-label="Delete">✕</button></td></tr>`).join('');
+    $('#all-tx-empty').hidden = txs.length > 0;
+  }
+
   function taskLi(t) {
     const overdue = !t.done && t.due && t.due < today();
     const dueTag = t.due ? `<span class="tag ${overdue ? 'overdue' : ''}">${t.due === today() ? 'Today' : esc(fmtDay(t.due))}</span>` : '';
@@ -500,6 +537,15 @@
   });
 
   $('#tx-month').addEventListener('change', renderMoney);
+
+  for (const id of ['all-tx-month', 'all-tx-account']) $(`#${id}`).addEventListener('change', renderAllTransactions);
+  $('#all-tx-search').addEventListener('input', renderAllTransactions);
+  $('#all-tx-clear').addEventListener('click', () => {
+    $('#all-tx-month').value = '';
+    $('#all-tx-account').value = '';
+    $('#all-tx-search').value = '';
+    renderAllTransactions();
+  });
 
   $('#dash-month').addEventListener('change', (e) => {
     try { localStorage.setItem(STORAGE_KEY + ':dashboard-month', e.target.value); } catch {}
